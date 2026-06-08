@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  password  String
+  name      String?
+  avatar    String?
+  credits   Int      @default(50)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products   Product[]
+  designs    Design[]
+}
+
+model Product {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  name         String
+  imageUrl     String
+  description  String?
+  createdAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  designs     Design[]    @relation("ProductDesigns")
+}
+
+model Design {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  productId  String?  @db.Uuid
+  templateId String?  @db.Uuid
+  size       Json     // { width, height }
+  prompt     String?
+  style      String
+  status     DesignStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product     Product?    @relation("ProductDesigns", fields: [productId], references: [id])
+  template    Template?   @relation("TemplateDesigns", fields: [templateId], references: [id])
+  generations Generation[]
+}
+
+model Generation {
+  id             String   @id @default(uuid()) @db.Uuid
+  designId       String   @db.Uuid
+  variantIndex   Int
+  imageUrl       String
+  promptUsed     String?
+  sizeUsed       Json     // { width, height }
+  createdAt      DateTime @default(now())
+
+  design         Design   @relation(fields: [designId], references: [id], onDelete: Cascade)
+}
+
+model Template {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  category        String   // 室内 / 户外 / 场景 / 节庆
+  previewUrl      String?
+  promptTemplate  String   // AI 提示词模板
+  style           String   // 风格标签
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  designs         Design[] @relation("TemplateDesigns")
+}
+
+enum DesignStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
